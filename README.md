@@ -214,21 +214,6 @@ GET    /api/public/:slug/services   (no auth)
 GET    /api/public/:slug/slots      (no auth)
 ```
 
----
-
-## 🔧 Troubleshooting
-
-**`ECONNREFUSED` on DB connection**
-→ Make sure PostgreSQL is running: `sudo service postgresql start` (Linux) or open Postgres.app (Mac)
-
-**`relation "tenants" does not exist`**
-→ Run migrations first: `npm run db:migrate`
-
-**Port 3000 or 5000 already in use**
-→ Kill the process: `lsof -ti:5000 | xargs kill`
-
-**Email not sending**
-→ Sign up at https://mailtrap.io (free), paste SMTP creds in `.env`
 
 ---
 
