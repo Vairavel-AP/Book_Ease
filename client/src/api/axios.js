@@ -2,17 +2,17 @@ import axios from 'axios';
 
 const api = axios.create({ baseURL: '/api' });
 
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  if (token) config.headers.Authorization = `Bearer ${token}`;
-  return config;
+api.interceptors.request.use(cfg => {
+  const token = localStorage.getItem('be_token');
+  if (token) cfg.headers.Authorization = `Bearer ${token}`;
+  return cfg;
 });
 
 api.interceptors.response.use(
-  (res) => res,
-  (err) => {
+  r => r,
+  err => {
     if (err.response?.status === 401) {
-      localStorage.removeItem('token');
+      localStorage.removeItem('be_token');
       window.location.href = '/login';
     }
     return Promise.reject(err);
