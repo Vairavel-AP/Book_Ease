@@ -1,169 +1,146 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import axios from 'axios';
 import toast from 'react-hot-toast';
-import api from '../../api/axios';
+
+const BIZ_ICONS = { salon:'💇', medical:'🏥', fitness:'💪' };
+const BIZ_GRAD  = {
+  salon:   'linear-gradient(135deg,#9d174d,#db2777)',
+  medical: 'linear-gradient(135deg,#1e40af,#3b82f6)',
+  fitness: 'linear-gradient(135deg,#065f46,#10b981)',
+};
 
 export default function Login() {
   const { login } = useAuth();
   const navigate  = useNavigate();
+  const [step,     setStep]     = useState(1);
+  const [bizList,  setBizList]  = useState([]);
+  const [selBiz,   setSelBiz]   = useState(null);
+  const [form,     setForm]     = useState({ email:'', password:'' });
+  const [loading,  setLoading]  = useState(false);
 
-  const [tenants, setTenants] = useState([]);
-  const [step, setStep]       = useState(1); // 1=find business, 2=credentials
-  const [form, setForm]       = useState({ tenantSlug: '', email: '', password: '' });
-  const [loading, setLoading] = useState(false);
-  const [selectedBiz, setSelectedBiz] = useState(null);
-  const [slugInput, setSlugInput]     = useState('');
+  useEffect(() => {
+    axios.get('/api/public/businesses').then(r => setBizList(r.data)).catch(()=>{});
+  }, []);
 
-  const searchBusiness = async () => {
-    setLoading(true);
-    try {
-      const r = await api.get('/auth/tenants');
-      const filtered = r.data.filter(t =>
-        t.name.toLowerCase().includes(slugInput.toLowerCase()) ||
-        t.slug.toLowerCase().includes(slugInput.toLowerCase())
-      );
-      setTenants(filtered.length ? filtered : r.data);
-      if (!slugInput) setTenants(r.data);
-    } catch { toast.error('Failed to load businesses'); }
-    finally { setLoading(false); }
-  };
-
-  useState(() => { api.get('/auth/tenants').then(r => setTenants(r.data)).catch(() => {}); }, []);
-
-  const selectBiz = (biz) => {
-    setSelectedBiz(biz); setForm(f => ({ ...f, tenantSlug: biz.slug })); setStep(2);
-  };
+  const handle = e => setForm(f => ({ ...f, [e.target.name]: e.target.value }));
 
   const submit = async e => {
-    e.preventDefault(); setLoading(true);
+    e.preventDefault();
+    setLoading(true);
     try {
-      const data = await login(form.tenantSlug, form.email, form.password);
-      toast.success(`Welcome back, ${data.user.fullName?.split(' ')[0] || 'there'}!`);
-      navigate(data.user.role === 'admin' ? '/dashboard' : '/dashboard');
+      const data = await login(selBiz.slug, form.email, form.password);
+      toast.success(`Welcome back, ${data.user.fullName?.split(' ')[0]}!`);
+      navigate('/dashboard');
     } catch (err) {
       toast.error(err.response?.data?.error || 'Invalid credentials');
     } finally { setLoading(false); }
   };
 
-  const BIZ_ICONS = { salon: '💇', medical: '🏥', fitness: '💪', spa: '🧘', consulting: '💼' };
-
   return (
     <div className="auth-page">
+      {/* Left hero */}
       <div className="auth-hero">
-        <div>
-          <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>📅</div>
-          <h1>Welcome<br />Back</h1>
-          <p>Sign in to manage your appointments, staff, and bookings all in one place.</p>
+        <div style={{ position:'relative' }}>
+          <div style={{ fontSize:'3.5rem', marginBottom:'1rem' }}>📅</div>
+          <h1>Welcome<br/>Back!</h1>
+          <p>Sign in to manage your appointments, staff, and services — all in one place.</p>
           <div className="auth-hero-features">
-            {['Real-time availability', 'Stripe-powered payments', 'Email confirmations', 'Role-based dashboards'].map(f => (
+            {['3 business types ready','Admin & Customer roles','Real-time slot booking','Email confirmations'].map(f => (
               <div className="auth-hero-feature" key={f}>
                 <div className="check">✓</div>{f}
               </div>
             ))}
           </div>
+          {/* Demo credentials hint */}
+          <div style={{ marginTop:'2.5rem', background:'rgba(255,255,255,.12)', borderRadius:12, padding:'1rem 1.25rem', position:'relative' }}>
+            <div style={{ fontWeight:700, fontSize:'.85rem', marginBottom:'.5rem' }}>🧪 Demo Logins</div>
+            <div style={{ fontSize:'.78rem', opacity:.9, lineHeight:1.9 }}>
+              💇 admin@glamoursalon.com / admin123<br/>
+              🏥 admin@citymed.com / admin123<br/>
+              💪 admin@fitzone.com / admin123
+            </div>
+          </div>
         </div>
       </div>
 
+      {/* Right form */}
       <div className="auth-form-side">
         <div className="auth-form-wrap">
-          <div className="auth-form-header">
-            <div style={{ marginBottom: '0.75rem' }}>
-              <Link to="/" style={{ fontSize: '0.85rem', color: 'var(--text2)', textDecoration: 'none' }}>← Back to home</Link>
-            </div>
-            <h2>{step === 1 ? 'Select Your Business' : 'Sign In'}</h2>
-            <p>{step === 1 ? 'Choose the business you want to sign into.' : `Signing into ${selectedBiz?.name}`}</p>
+          <div style={{ marginBottom:'1rem' }}>
+            <Link to="/" style={{ fontSize:'.85rem', color:'var(--text2)', textDecoration:'none' }}>← Back to home</Link>
           </div>
 
-          {step === 1 ? (
-            <div>
-              <div className="form-group">
-                <label className="form-label">Search Business</label>
-                <div className="input-icon-wrap">
-                  <span className="input-icon">🔍</span>
-                  <input
-                    className="form-input"
-                    placeholder="Search by name or slug…"
-                    value={slugInput}
-                    onChange={e => setSlugInput(e.target.value)}
-                    onKeyDown={e => e.key === 'Enter' && searchBusiness()}
-                  />
-                </div>
+          {/* Step 1 — Pick Business */}
+          {step === 1 && (
+            <>
+              <div style={{ marginBottom:'2rem' }}>
+                <h2 style={{ fontFamily:'var(--font-display)', fontSize:'1.75rem', fontWeight:700 }}>Select Business</h2>
+                <p style={{ color:'var(--text2)', marginTop:'.4rem' }}>Choose the business you want to sign into.</p>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', maxHeight: 320, overflowY: 'auto' }}>
-                {tenants.map(t => (
+              <div style={{ display:'flex', flexDirection:'column', gap:'.75rem' }}>
+                {bizList.map(b => (
                   <div
-                    key={t.slug}
-                    onClick={() => selectBiz(t)}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: '1rem',
-                      padding: '0.9rem 1rem', border: '1.5px solid var(--border)',
-                      borderRadius: 'var(--radius)', cursor: 'pointer', transition: 'all .15s',
-                      background: 'var(--card)',
-                    }}
-                    onMouseOver={e => e.currentTarget.style.borderColor = 'var(--brand)'}
-                    onMouseOut={e => e.currentTarget.style.borderColor = 'var(--border)'}
+                    key={b.slug}
+                    className={`biz-card ${selBiz?.slug===b.slug?'selected':''}`}
+                    onClick={() => setSelBiz(b)}
                   >
-                    <div style={{ fontSize: '1.75rem' }}>{BIZ_ICONS[t.business_type] || '🏢'}</div>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontWeight: 700 }}>{t.name}</div>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--text2)' }}>{t.description}</div>
+                    <div style={{ width:48, height:48, borderRadius:12, background:BIZ_GRAD[b.business_type]||'var(--brand)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:'1.5rem', flexShrink:0 }}>
+                      {BIZ_ICONS[b.business_type]}
                     </div>
-                    <span className={`badge badge-${t.business_type}`}>{t.business_type}</span>
+                    <div style={{ flex:1 }}>
+                      <div style={{ fontWeight:700, fontSize:'.95rem' }}>{b.name}</div>
+                      <div style={{ fontSize:'.8rem', color:'var(--text2)', marginTop:2 }}>{b.tagline}</div>
+                    </div>
+                    {selBiz?.slug===b.slug && <span style={{ color:'var(--brand)', fontSize:'1.1rem', fontWeight:700 }}>✓</span>}
                   </div>
                 ))}
               </div>
-              <div className="auth-switch mt-3">
-                Don't have an account? <Link to="/register">Register here</Link>
-              </div>
-            </div>
-          ) : (
-            <form onSubmit={submit}>
-              <div style={{
-                display: 'flex', alignItems: 'center', gap: '0.75rem',
-                padding: '0.85rem 1rem', background: 'var(--brand-bg)',
-                borderRadius: 'var(--radius)', marginBottom: '1.5rem', border: '1px solid rgba(124,58,237,.2)',
-              }}>
-                <span style={{ fontSize: '1.5rem' }}>{BIZ_ICONS[selectedBiz?.business_type]}</span>
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{selectedBiz?.name}</div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text2)' }}>{selectedBiz?.slug}</div>
-                </div>
-                <button type="button" className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto' }} onClick={() => setStep(1)}>
-                  Change
-                </button>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Email Address</label>
-                <div className="input-icon-wrap">
-                  <span className="input-icon">✉️</span>
-                  <input className="form-input" type="email" placeholder="you@email.com" value={form.email}
-                    onChange={e => setForm(f => ({ ...f, email: e.target.value }))} required />
-                </div>
-              </div>
-              <div className="form-group">
-                <label className="form-label">Password</label>
-                <div className="input-icon-wrap">
-                  <span className="input-icon">🔒</span>
-                  <input className="form-input" type="password" placeholder="••••••••" value={form.password}
-                    onChange={e => setForm(f => ({ ...f, password: e.target.value }))} required />
-                </div>
-              </div>
-              <button className="btn btn-primary btn-lg btn-full mt-2" disabled={loading}>
-                {loading ? <><span className="spinner" />Signing in…</> : 'Sign In →'}
+              <button className="btn btn-primary btn-lg btn-full" style={{ marginTop:'1.5rem' }} disabled={!selBiz} onClick={() => setStep(2)}>
+                Continue →
               </button>
+              <div style={{ textAlign:'center', marginTop:'1rem', fontSize:'.9rem', color:'var(--text2)' }}>
+                New here? <Link to="/register" style={{ color:'var(--brand)', fontWeight:600, textDecoration:'none' }}>Create account</Link>
+              </div>
+            </>
+          )}
 
-              <div style={{ marginTop: '1.25rem', padding: '1rem', background: 'var(--bg2)', borderRadius: 'var(--radius)', fontSize: '0.82rem' }}>
-                <div style={{ fontWeight: 700, marginBottom: '0.4rem' }}>🧪 Demo Credentials</div>
-                <div>Admin: <code>admin@glamour.com</code> / <code>admin123</code></div>
-                <div>Customer: <code>customer@example.com</code> / <code>customer123</code></div>
+          {/* Step 2 — Credentials */}
+          {step === 2 && (
+            <>
+              <div style={{ marginBottom:'2rem' }}>
+                <h2 style={{ fontFamily:'var(--font-display)', fontSize:'1.75rem', fontWeight:700 }}>Sign In</h2>
+                <p style={{ color:'var(--text2)', marginTop:'.4rem' }}>Enter your credentials for {selBiz?.name}</p>
               </div>
 
-              <div className="auth-switch mt-2">
-                New here? <Link to="/register">Create an account</Link>
+              {/* Selected biz chip */}
+              <div style={{ display:'flex', alignItems:'center', gap:'.75rem', padding:'.85rem 1rem', background:'var(--brand-bg)', borderRadius:'var(--radius)', border:'1px solid rgba(124,58,237,.2)', marginBottom:'1.5rem' }}>
+                <div style={{ fontSize:'1.4rem' }}>{BIZ_ICONS[selBiz?.business_type]}</div>
+                <div style={{ flex:1 }}>
+                  <div style={{ fontWeight:700, fontSize:'.9rem' }}>{selBiz?.name}</div>
+                  <div style={{ fontSize:'.78rem', color:'var(--text2)' }}>{selBiz?.slug}</div>
+                </div>
+                <button className="btn btn-ghost btn-sm" onClick={() => setStep(1)}>Change</button>
               </div>
-            </form>
+
+              <form onSubmit={submit}>
+                <div className="form-group">
+                  <label className="form-label">Email Address</label>
+                  <input className="form-input" name="email" type="email" placeholder="you@email.com" value={form.email} onChange={handle} required />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Password</label>
+                  <input className="form-input" name="password" type="password" placeholder="••••••••" value={form.password} onChange={handle} required />
+                </div>
+                <button className="btn btn-primary btn-lg btn-full" style={{ marginTop:'.5rem' }} disabled={loading}>
+                  {loading ? <><span className="spinner"/> Signing in…</> : 'Sign In →'}
+                </button>
+              </form>
+              <div style={{ textAlign:'center', marginTop:'1rem', fontSize:'.9rem', color:'var(--text2)' }}>
+                New here? <Link to="/register" style={{ color:'var(--brand)', fontWeight:600, textDecoration:'none' }}>Create account</Link>
+              </div>
+            </>
           )}
         </div>
       </div>

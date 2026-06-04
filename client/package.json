@@ -1,10 +1,8 @@
 {
   "name": "bookease-client",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "dependencies": {
-    "@stripe/react-stripe-js": "^2.4.0",
-    "@stripe/stripe-js": "^3.0.0",
     "axios": "^1.6.2",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
@@ -12,10 +10,7 @@
     "react-router-dom": "^6.20.0",
     "react-scripts": "5.0.1"
   },
-  "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build"
-  },
+  "scripts": { "start": "react-scripts start", "build": "react-scripts build" },
   "proxy": "http://localhost:5000",
   "browserslist": {
     "production": [">0.2%","not dead","not op_mini all"],

@@ -1,5 +1,5 @@
 const router = require('express').Router();
-const pool = require('../db/pool');
+const pool   = require('../db/pool');
 const { auth, requireRole } = require('../middleware/auth');
 
 router.get('/:staffId', auth, async (req, res) => {
@@ -25,9 +25,8 @@ router.post('/:staffId', auth, requireRole('admin'), async (req, res) => {
       );
     await client.query('COMMIT');
     res.json({ success: true });
-  } catch (err) {
-    await client.query('ROLLBACK'); res.status(500).json({ error: 'Server error' });
-  } finally { client.release(); }
+  } catch { await client.query('ROLLBACK'); res.status(500).json({ error: 'Server error' }); }
+  finally { client.release(); }
 });
 
 module.exports = router;

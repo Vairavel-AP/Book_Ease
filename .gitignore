@@ -1,6 +1,12 @@
+# Ignore node modules
 node_modules/
+
+# Ignore environment variables & system files
 .env
-build/
 .DS_Store
+Thumbs.db
+
+# Ignore log files and build folders
 *.log
-npm-debug.log*
+dist/
+build/

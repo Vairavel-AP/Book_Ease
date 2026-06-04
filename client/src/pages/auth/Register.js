@@ -1,63 +1,57 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import api from '../../api/axios';
+import axios from 'axios';
 import toast from 'react-hot-toast';
 
-const BIZ_TYPES = [
-  { type: 'salon',      icon: '💇', label: 'Salon & Beauty' },
-  { type: 'medical',    icon: '🏥', label: 'Medical' },
-  { type: 'fitness',    icon: '💪', label: 'Fitness' },
-  { type: 'spa',        icon: '🧘', label: 'Spa & Wellness' },
-  { type: 'consulting', icon: '💼', label: 'Consulting' },
-];
+const BIZ_ICONS = { salon:'💇', medical:'🏥', fitness:'💪' };
+const BIZ_GRAD  = {
+  salon:   'linear-gradient(135deg,#9d174d,#db2777)',
+  medical: 'linear-gradient(135deg,#1e40af,#3b82f6)',
+  fitness: 'linear-gradient(135deg,#065f46,#10b981)',
+};
+
+const STEPS = ['Your Role', 'Business', 'Details'];
 
 export default function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
 
-  const [step, setStep]       = useState(1); // 1=role 2=business 3=details
-  const [role, setRole]       = useState('');
-  const [businesses, setBusinesses] = useState([]);
-  const [selectedBiz, setSelectedBiz] = useState(null);
-  const [bizTypeFilter, setBizTypeFilter] = useState('');
+  const [step,    setStep]    = useState(0);
+  const [role,    setRole]    = useState('');
+  const [bizList, setBizList] = useState([]);
+  const [selBiz,  setSelBiz]  = useState(null);
+  const [form,    setForm]    = useState({ fullName:'', email:'', phone:'', password:'' });
   const [loading, setLoading] = useState(false);
-  const [form, setForm] = useState({ tenantSlug: '', email: '', password: '', fullName: '', phone: '' });
 
   useEffect(() => {
-    api.get('/auth/tenants').then(r => setBusinesses(r.data)).catch(() => {});
+    axios.get('/api/public/businesses').then(r => setBizList(r.data)).catch(()=>{});
   }, []);
 
   const handle = e => setForm(f => ({ ...f, [e.target.name]: e.target.value }));
 
-  const filteredBiz = bizTypeFilter
-    ? businesses.filter(b => b.business_type === bizTypeFilter)
-    : businesses;
-
   const submit = async e => {
     e.preventDefault();
-    if (!selectedBiz) return toast.error('Please select a business');
+    if (!selBiz) return toast.error('Please select a business');
     setLoading(true);
     try {
-      await register({ ...form, tenantSlug: selectedBiz.slug, role });
-      toast.success('Account created! Welcome aboard 🎉');
+      await register({ ...form, tenantSlug: selBiz.slug, role });
+      toast.success('Account created! Welcome 🎉');
       navigate('/dashboard');
     } catch (err) {
       toast.error(err.response?.data?.error || 'Registration failed');
     } finally { setLoading(false); }
   };
 
-  const BIZ_ICONS = { salon: '💇', medical: '🏥', fitness: '💪', spa: '🧘', consulting: '💼' };
-
   return (
     <div className="auth-page">
       <div className="auth-hero">
-        <div>
-          <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>🚀</div>
-          <h1>Create Your<br />Account</h1>
+        <div style={{ position:'relative' }}>
+          <div style={{ fontSize:'3.5rem', marginBottom:'1rem' }}>🚀</div>
+          <h1>Create Your<br/>Account</h1>
           <p>Join BookEase and streamline your appointment workflow in minutes.</p>
           <div className="auth-hero-features">
-            {['Choose your business type','Set your role (Admin or Customer)','Start booking instantly','Payments handled securely'].map(f => (
+            {['Choose Admin or Customer role','Pick your business','5 services per business','2 staff per business'].map(f => (
               <div className="auth-hero-feature" key={f}><div className="check">✓</div>{f}</div>
             ))}
           </div>
@@ -66,142 +60,124 @@ export default function Register() {
 
       <div className="auth-form-side">
         <div className="auth-form-wrap">
-          <div style={{ marginBottom: '0.75rem' }}>
-            <Link to="/" style={{ fontSize: '0.85rem', color: 'var(--text2)', textDecoration: 'none' }}>← Back to home</Link>
+          <div style={{ marginBottom:'1rem' }}>
+            <Link to="/" style={{ fontSize:'.85rem', color:'var(--text2)', textDecoration:'none' }}>← Back to home</Link>
           </div>
 
-          {/* Step indicator */}
-          <div className="steps-bar" style={{ marginBottom: '2rem' }}>
-            {['Role', 'Business', 'Details'].map((s, i) => (
+          {/* Steps bar */}
+          <div className="steps-bar" style={{ marginBottom:'2rem' }}>
+            {STEPS.map((s,i) => (
               <div className="step-item" key={s}>
-                <div className={`step-circle ${step === i+1 ? 'active' : step > i+1 ? 'done' : ''}`}>
-                  {step > i+1 ? '✓' : i+1}
-                </div>
-                <span className={`step-label ${step === i+1 ? 'active' : step > i+1 ? 'done' : ''}`}>{s}</span>
-                {i < 2 && <div className={`step-line ${step > i+1 ? 'done' : ''}`} />}
+                <div className={`step-circle ${step===i?'active':step>i?'done':''}`}>{step>i?'✓':i+1}</div>
+                <span className={`step-label ${step===i?'active':step>i?'done':''}`}>{s}</span>
+                {i < STEPS.length-1 && <div className={`step-line ${step>i?'done':''}`}/>}
               </div>
             ))}
           </div>
 
-          {/* Step 1: Choose Role */}
-          {step === 1 && (
-            <div>
-              <div className="auth-form-header">
-                <h2>Who are you?</h2>
-                <p>Select your role to get the right experience.</p>
+          {/* Step 0 — Role */}
+          {step === 0 && (
+            <>
+              <div style={{ marginBottom:'1.5rem' }}>
+                <h2 style={{ fontFamily:'var(--font-display)', fontSize:'1.6rem', fontWeight:700 }}>Who are you?</h2>
+                <p style={{ color:'var(--text2)', marginTop:'.4rem' }}>Choose your role to get the right experience.</p>
               </div>
               <div className="role-cards">
-                <div className={`role-card ${role === 'admin' ? 'selected' : ''}`} onClick={() => setRole('admin')}>
+                <div className={`role-card ${role==='admin'?'selected':''}`} onClick={() => setRole('admin')}>
                   <div className="role-icon">👔</div>
                   <div className="role-name">Business Admin</div>
-                  <div className="role-desc">Manage staff, services & bookings</div>
+                  <div className="role-desc">Manage staff, services & all bookings</div>
                 </div>
-                <div className={`role-card ${role === 'customer' ? 'selected' : ''}`} onClick={() => setRole('customer')}>
+                <div className={`role-card ${role==='customer'?'selected':''}`} onClick={() => setRole('customer')}>
                   <div className="role-icon">👤</div>
                   <div className="role-name">Customer</div>
                   <div className="role-desc">Book appointments & track history</div>
                 </div>
               </div>
-              <button className="btn btn-primary btn-lg btn-full" disabled={!role} onClick={() => setStep(2)}>
-                Continue →
-              </button>
-              <div className="auth-switch mt-2">Already have an account? <Link to="/login">Sign in</Link></div>
-            </div>
+              <button className="btn btn-primary btn-lg btn-full" disabled={!role} onClick={() => setStep(1)}>Continue →</button>
+              <div style={{ textAlign:'center', marginTop:'1rem', fontSize:'.9rem', color:'var(--text2)' }}>
+                Already registered? <Link to="/login" style={{ color:'var(--brand)', fontWeight:600, textDecoration:'none' }}>Sign in</Link>
+              </div>
+            </>
           )}
 
-          {/* Step 2: Choose Business */}
-          {step === 2 && (
-            <div>
-              <div className="auth-form-header">
-                <h2>Select Business Type</h2>
-                <p>Filter by category, then choose your business.</p>
+          {/* Step 1 — Business */}
+          {step === 1 && (
+            <>
+              <div style={{ marginBottom:'1.5rem' }}>
+                <h2 style={{ fontFamily:'var(--font-display)', fontSize:'1.6rem', fontWeight:700 }}>Select Business</h2>
+                <p style={{ color:'var(--text2)', marginTop:'.4rem' }}>
+                  {role==='admin' ? 'Select the business you admin.' : 'Select the business you want to book with.'}
+                </p>
               </div>
-
-              {/* Business type filter pills */}
-              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
-                <button
-                  className={`btn btn-sm ${bizTypeFilter === '' ? 'btn-primary' : 'btn-outline'}`}
-                  onClick={() => setBizTypeFilter('')}>All</button>
-                {BIZ_TYPES.map(b => (
-                  <button
-                    key={b.type}
-                    className={`btn btn-sm ${bizTypeFilter === b.type ? 'btn-primary' : 'btn-outline'}`}
-                    onClick={() => setBizTypeFilter(b.type)}
-                  >{b.icon} {b.label}</button>
-                ))}
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', maxHeight: 280, overflowY: 'auto' }}>
-                {filteredBiz.map(b => (
-                  <div
-                    key={b.slug}
-                    onClick={() => setSelectedBiz(b)}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: '0.9rem',
-                      padding: '0.85rem 1rem', border: `2px solid ${selectedBiz?.slug === b.slug ? 'var(--brand)' : 'var(--border)'}`,
-                      background: selectedBiz?.slug === b.slug ? 'var(--brand-bg)' : 'var(--card)',
-                      borderRadius: 'var(--radius)', cursor: 'pointer', transition: 'all .15s',
-                    }}
-                  >
-                    <span style={{ fontSize: '1.6rem' }}>{BIZ_ICONS[b.business_type]}</span>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{b.name}</div>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text2)' }}>{b.description}</div>
+              <div style={{ display:'flex', flexDirection:'column', gap:'.75rem' }}>
+                {bizList.map(b => (
+                  <div key={b.slug} className={`biz-card ${selBiz?.slug===b.slug?'selected':''}`} onClick={() => setSelBiz(b)}>
+                    <div style={{ width:48, height:48, borderRadius:12, background:BIZ_GRAD[b.business_type]||'var(--brand)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:'1.5rem', flexShrink:0 }}>
+                      {BIZ_ICONS[b.business_type]}
                     </div>
-                    {selectedBiz?.slug === b.slug && <span style={{ color: 'var(--brand)', fontSize: '1.1rem' }}>✓</span>}
+                    <div style={{ flex:1 }}>
+                      <div style={{ fontWeight:700 }}>{b.name}</div>
+                      <div style={{ fontSize:'.8rem', color:'var(--text2)', marginTop:2 }}>{b.tagline}</div>
+                      {b.address && <div style={{ fontSize:'.78rem', color:'var(--text3)', marginTop:2 }}>📍 {b.address}</div>}
+                    </div>
+                    {selBiz?.slug===b.slug && <span style={{ color:'var(--brand)', fontSize:'1.1rem', fontWeight:700 }}>✓</span>}
                   </div>
                 ))}
               </div>
-
-              <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.25rem' }}>
-                <button className="btn btn-outline btn-lg flex-1" onClick={() => setStep(1)}>← Back</button>
-                <button className="btn btn-primary btn-lg flex-1" disabled={!selectedBiz} onClick={() => setStep(3)}>
-                  Continue →
-                </button>
+              <div className="flex gap-2" style={{ marginTop:'1.5rem' }}>
+                <button className="btn btn-outline flex-1" onClick={() => setStep(0)}>← Back</button>
+                <button className="btn btn-primary flex-1" disabled={!selBiz} onClick={() => setStep(2)}>Continue →</button>
               </div>
-            </div>
+            </>
           )}
 
-          {/* Step 3: Account Details */}
-          {step === 3 && (
-            <form onSubmit={submit}>
-              <div className="auth-form-header">
-                <h2>Account Details</h2>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginTop: '0.5rem' }}>
-                  <span style={{ fontSize: '1.2rem' }}>{BIZ_ICONS[selectedBiz?.business_type]}</span>
-                  <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>{selectedBiz?.name}</span>
-                  <span className={`badge badge-${role}`} style={{ background: role === 'admin' ? '#ede9fe' : '#e0f2fe', color: role === 'admin' ? '#5b21b6' : '#0369a1' }}>
-                    {role === 'admin' ? '👔 Admin' : '👤 Customer'}
-                  </span>
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setStep(1)}>Change</button>
+          {/* Step 2 — Details */}
+          {step === 2 && (
+            <>
+              <div style={{ marginBottom:'1.25rem' }}>
+                <h2 style={{ fontFamily:'var(--font-display)', fontSize:'1.6rem', fontWeight:700 }}>Your Details</h2>
+                {/* Summary chip */}
+                <div style={{ display:'flex', alignItems:'center', gap:'.75rem', marginTop:'.75rem', padding:'.75rem 1rem', background:'var(--brand-bg)', borderRadius:'var(--radius)', border:'1px solid rgba(124,58,237,.2)' }}>
+                  <span style={{ fontSize:'1.2rem' }}>{BIZ_ICONS[selBiz?.business_type]}</span>
+                  <div style={{ flex:1, fontSize:'.88rem' }}>
+                    <span style={{ fontWeight:700 }}>{selBiz?.name}</span>
+                    <span style={{ background: role==='admin'?'#ede9fe':'#e0f2fe', color:role==='admin'?'#5b21b6':'#0369a1', fontSize:'.72rem', padding:'1px 8px', borderRadius:999, fontWeight:700, marginLeft:'.5rem' }}>
+                      {role==='admin'?'👔 Admin':'👤 Customer'}
+                    </span>
+                  </div>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setStep(0)}>Change</button>
                 </div>
               </div>
 
-              <div className="form-group">
-                <label className="form-label">Full Name</label>
-                <input className="form-input" name="fullName" placeholder="John Doe" value={form.fullName} onChange={handle} required />
+              <form onSubmit={submit}>
+                <div className="form-group">
+                  <label className="form-label">Full Name *</label>
+                  <input className="form-input" name="fullName" placeholder="Vairavel A" value={form.fullName} onChange={handle} required />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Email Address *</label>
+                  <input className="form-input" name="email" type="email" placeholder="you@email.com" value={form.email} onChange={handle} required />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Phone Number</label>
+                  <input className="form-input" name="phone" type="tel" placeholder="+91 98765 43210" value={form.phone} onChange={handle} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Password *</label>
+                  <input className="form-input" name="password" type="password" placeholder="Min. 6 characters" value={form.password} onChange={handle} minLength={6} required />
+                </div>
+                <div className="flex gap-2" style={{ marginTop:'.5rem' }}>
+                  <button type="button" className="btn btn-outline flex-1" onClick={() => setStep(1)}>← Back</button>
+                  <button type="submit" className="btn btn-primary flex-1" disabled={loading}>
+                    {loading ? <><span className="spinner"/> Creating…</> : 'Create Account 🎉'}
+                  </button>
+                </div>
+              </form>
+              <div style={{ textAlign:'center', marginTop:'1rem', fontSize:'.9rem', color:'var(--text2)' }}>
+                Already registered? <Link to="/login" style={{ color:'var(--brand)', fontWeight:600, textDecoration:'none' }}>Sign in</Link>
               </div>
-              <div className="form-group">
-                <label className="form-label">Email Address</label>
-                <input className="form-input" name="email" type="email" placeholder="you@email.com" value={form.email} onChange={handle} required />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Phone Number</label>
-                <input className="form-input" name="phone" type="tel" placeholder="+91 98765 43210" value={form.phone} onChange={handle} />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Password</label>
-                <input className="form-input" name="password" type="password" placeholder="Min. 6 characters" value={form.password} onChange={handle} minLength={6} required />
-              </div>
-
-              <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.5rem' }}>
-                <button type="button" className="btn btn-outline btn-lg flex-1" onClick={() => setStep(2)}>← Back</button>
-                <button type="submit" className="btn btn-primary btn-lg flex-1" disabled={loading}>
-                  {loading ? <><span className="spinner" />Creating…</> : 'Create Account 🎉'}
-                </button>
-              </div>
-              <div className="auth-switch mt-2">Already registered? <Link to="/login">Sign in</Link></div>
-            </form>
+            </>
           )}
         </div>
       </div>
